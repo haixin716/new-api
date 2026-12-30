@@ -1,0 +1,92 @@
+controller/login_verification.go
+  s_94d64b13165574::t_c68744ff3e2d17 48,197-198
+  s_94d64b13165574::t_6828a4df206c21 195-196
+  s_94d64b13165574::t_f7c36385b3ac47 17-47,49-51,199
+controller/user.go
+  s_94d64b13165574::t_bdc9581133bfd1 178-192
+model/auth_flow.go
+  s_94d64b13165574::t_06ea275335af50 31
+  s_94d64b13165574::t_42f4dca05eb06f 18-30,32-36
+router/access_token_scope_test.go
+  s_94d64b13165574::t_bbeb292a457e3a 49-50
+web/src/lib/email-binding-reminder.ts
+  s_94d64b13165574::t_7a71486ed66d38 1-38
+web/src/routes/(auth)/mfa-enrollment.tsx
+  s_94d64b13165574::t_adfdb98c27fa7e 19-25
+  s_94d64b13165574::t_c949594e02664f 1-18
+web/src/features/auth/otp/__tests__/login-verification.test.tsx
+  s_94d64b13165574::t_d0e604e693f980 97-99,166-180
+  s_94d64b13165574::t_b28fd287e91296 95-96
+  s_94d64b13165574::t_1b4a56964c2ed6 181-183
+  s_94d64b13165574::t_95968a88595e5a 184
+web/src/features/auth/api.ts
+  s_94d64b13165574::t_adfdb98c27fa7e 41,98-101,109-116,124-125
+  s_94d64b13165574::t_b1586c20d97593 108,123
+  s_94d64b13165574::t_9c70def039dcf0 27
+  s_94d64b13165574::t_29861901673e02 22,102-107,117-122
+  s_94d64b13165574::t_ce59b1dd446fe0 126
+controller/auth_flow_test.go
+  s_94d64b13165574::t_e3840ee9830ab9 228,270
+  s_94d64b13165574::t_1095c192b32342 333-340,347-354
+  s_94d64b13165574::t_23c0f6a2e4cbc6 364
+  s_94d64b13165574::t_bfdbaf419f7023 459,467
+  s_94d64b13165574::t_1bfc16c04804cb 443-444
+  s_94d64b13165574::t_1b419b425e5e27 325-332,341-346,355-363,365-367
+web/src/features/security/components/dialogs/two-fa-setup-dialog.tsx
+  s_94d64b13165574::t_adfdb98c27fa7e 31
+web/src/features/auth/hooks/use-auth-redirect.ts
+  s_94d64b13165574::t_7a71486ed66d38 28,62
+  s_94d64b13165574::t_adfdb98c27fa7e 103-106
+web/src/components/layout/components/authenticated-layout.tsx
+  s_94d64b13165574::t_7a71486ed66d38 31,65
+model/twofa_enrollment.go
+  s_94d64b13165574::t_54959954305c79 15-229
+web/src/lib/__tests__/email-binding-reminder.test.ts
+  s_94d64b13165574::t_bbbb5d5216f2b9 1-46
+router/api-router.go
+  s_94d64b13165574::t_b08841fb1d2940 92-93
+web/src/features/auth/secure-verification/types.ts
+  s_94d64b13165574::t_adfdb98c27fa7e 133,136
+service/login_verification.go
+  s_94d64b13165574::t_5067ec650defc2 14-18,57-59,95-163
+  s_94d64b13165574::t_d0e1cfb8b9c8a0 164
+controller/passkey_test.go
+  s_94d64b13165574::t_ab881640075456 138-140
+web/src/features/auth/secure-verification/api.ts
+  s_94d64b13165574::t_adfdb98c27fa7e 96,101-104,131
+web/src/features/security/api.ts
+  s_94d64b13165574::t_adfdb98c27fa7e 20
+web/src/features/auth/mfa-enrollment/index.tsx
+  s_94d64b13165574::t_e2ae00d53b97dd 36-37,49-50,66,76,81
+  s_94d64b13165574::t_03022d32f4fe3a 34-35
+  s_94d64b13165574::t_c949594e02664f 1-18
+  s_94d64b13165574::t_adfdb98c27fa7e 19-33,38-48,51-65,67-75,77-80,82-107
+web/src/features/auth/types.ts
+  s_94d64b13165574::t_adfdb98c27fa7e 39-46
+web/src/components/layout/components/email-binding-reminder.tsx
+  s_94d64b13165574::t_7a71486ed66d38 2-17,26-27,31-62
+  s_94d64b13165574::t_34657f149e4a3c 1,18-25,28-30
+web/src/routeTree.gen.ts
+  s_94d64b13165574::t_03c3f144bd2b07 18,107-111,451,516,585,653,718,786,910-916,1335,1347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "557bc7ba29f52c36d4fae63a1ad80f5fcb36d90b",
+  "prompts": {},
+  "humans": {
+    "h_5ff01aaa5f4be8": {
+      "author": "linhaixin <linhaixin@helipay.com>"
+    }
+  },
+  "sessions": {
+    "s_94d64b13165574": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5f8-f396-7b72-8852-4b627ef858ae",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "linhaixin <linhaixin@helipay.com>"
+    }
+  }
+}
