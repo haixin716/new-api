@@ -11,10 +11,11 @@ import (
 const LoginVerificationTTL = 5 * time.Minute
 
 type LoginChallenge struct {
-	RequireVerification bool                       `json:"require_verification"`
-	FlowToken           string                     `json:"flow_token"`
-	ExpiresAt           int64                      `json:"expires_at"`
-	Methods             []VerificationMethodOption `json:"methods"`
+	RequireVerification  bool                       `json:"require_verification"`
+	RequireMFAEnrollment bool                       `json:"require_mfa_enrollment,omitempty"`
+	FlowToken            string                     `json:"flow_token"`
+	ExpiresAt            int64                      `json:"expires_at"`
+	Methods              []VerificationMethodOption `json:"methods,omitempty"`
 }
 
 // LegacyGitHubMigration is a GitHub binding rewrite from the stored login name
@@ -53,6 +54,9 @@ func StartLoginVerification(user *model.User, loginMethod string, migration *Leg
 	if state.Status != common.UserStatusEnabled || state.AuthVersion != user.AuthVersion {
 		return nil, model.ErrUserSessionInactive
 	}
+	if !state.HasTwoFA {
+		return StartLoginMFAEnrollment(user, loginMethod, migration)
+	}
 	methods, err := securityVerificationPolicy(VerificationScopeLogin, *state)
 	if err != nil || len(methods) == 0 {
 		if err == nil && migration != nil {
@@ -86,6 +90,76 @@ func StartLoginVerification(user *model.User, loginMethod string, migration *Leg
 		return nil, err
 	}
 	return &LoginChallenge{RequireVerification: true, FlowToken: token, ExpiresAt: expiresAt.Unix(), Methods: methods}, nil
+}
+
+func StartLoginMFAEnrollment(user *model.User, loginMethod string, migration *LegacyGitHubMigration) (*LoginChallenge, error) {
+	if user == nil || user.Id <= 0 || user.AuthVersion <= 0 || loginMethod == "" {
+		return nil, model.ErrAuthFlowInvalid
+	}
+	payload := model.LoginMFAEnrollmentPayload{
+		AuthVersion: user.AuthVersion,
+		LoginMethod: loginMethod,
+	}
+	if migration != nil {
+		payload.PendingGitHubID = migration.GitHubID
+		payload.PendingGitHubLegacyID = migration.LegacyID
+	}
+	expiresAt := time.Now().Add(LoginVerificationTTL)
+	token, err := model.CreateLoginMFAEnrollmentFlow(user.Id, payload, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &LoginChallenge{
+		RequireVerification:  true,
+		RequireMFAEnrollment: true,
+		FlowToken:            token,
+		ExpiresAt:            expiresAt.Unix(),
+	}, nil
+}
+
+func StartLoginMFAEnrollmentSetup(token string) (*TwoFASetup, error) {
+	_, _, user, err := model.GetLoginMFAEnrollment(token)
+	if err != nil {
+		return nil, err
+	}
+	key, err := common.GenerateTOTPSecret(user.Username)
+	if err != nil {
+		return nil, err
+	}
+	codes, err := common.GenerateBackupCodes()
+	if err != nil {
+		return nil, err
+	}
+	if err := model.BeginLoginMFAEnrollment(token, key.Secret(), codes); err != nil {
+		return nil, err
+	}
+	flow, _, _, err := model.GetLoginMFAEnrollment(token)
+	if err != nil {
+		return nil, err
+	}
+	return &TwoFASetup{
+		Secret:      key.Secret(),
+		QRCodeData:  common.GenerateQRCodeData(key.Secret(), user.Username),
+		BackupCodes: codes,
+		FlowToken:   token,
+		ExpiresAt:   flow.ExpiresAt.Unix(),
+	}, nil
+}
+
+func FinishLoginMFAEnrollment(token, code, ip, userAgent string) (*AuthBundle, *LegacyGitHubMigration, error) {
+	result, err := model.CompleteLoginMFAEnrollment(token, code)
+	if err != nil {
+		return nil, nil, err
+	}
+	bundle, err := CreateLoginSessionAtAuthVersion(result.UserID, result.AuthVersion, result.LoginMethod, ip, userAgent)
+	if err != nil {
+		return nil, nil, err
+	}
+	var migration *LegacyGitHubMigration
+	if result.GitHubBindingMigrated {
+		migration = &LegacyGitHubMigration{GitHubID: result.PendingGitHubID, LegacyID: result.PendingGitHubLegacyID}
+	}
+	return bundle, migration, nil
 }
 
 func RequireLoginVerification(token, method string) (*LoginVerification, error) {

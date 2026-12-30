@@ -93,12 +93,15 @@ function withDeviceAvailability(
 export function isLoginChallenge(value: unknown): value is LoginChallenge {
   if (!value || typeof value !== 'object') return false
   const challenge = value as Partial<LoginChallenge>
-  return (
+  const validEnvelope =
     challenge.require_verification === true &&
     typeof challenge.flow_token === 'string' &&
     challenge.flow_token.length > 0 &&
     typeof challenge.expires_at === 'number' &&
-    Number.isFinite(challenge.expires_at) &&
+    Number.isFinite(challenge.expires_at)
+  if (!validEnvelope) return false
+  if (challenge.require_mfa_enrollment === true) return true
+  return (
     Array.isArray(challenge.methods) &&
     challenge.methods.length > 0 &&
     challenge.methods.every(
@@ -125,7 +128,7 @@ export async function getLoginVerificationRequirements(
   return withDeviceAvailability(
     {
       scope: 'auth.login',
-      methods: challenge.methods,
+      methods: challenge.methods ?? [],
       oauth_providers: [],
       password_encryption_enabled: false,
     },

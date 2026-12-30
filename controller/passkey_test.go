@@ -135,6 +135,9 @@ func TestPasskeyDomainsPreserveCredentialsAcrossVerificationFlows(t *testing.T) 
 		t.Run(kind, func(t *testing.T) {
 			user, identity := setupSecurityEnrollmentTest(t)
 			key := newSecurityLoginPasskey(t, user.Id)
+			if kind == "login factor" {
+				require.NoError(t, model.DB.Create(&model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
+			}
 			settings := system_setting.GetPasskeySettings()
 			legacyRPID := "www.example.com"
 			if kind == "historical mixed case" {

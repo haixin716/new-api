@@ -175,6 +175,21 @@ func setupLoginAtAuthVersion(user *model.User, expectedAuthVersion int64, c *gin
 		common.ApiErrorT(c, "User has been banned")
 		return
 	}
+	state, err := model.GetUserVerificationState(user.Id)
+	if err != nil {
+		writeSecurityOperationError(c, err)
+		return
+	}
+	if !state.HasTwoFA {
+		challenge, err := service.StartLoginMFAEnrollment(user, loginMethodFromContext(c), nil)
+		if err != nil {
+			writeSecurityOperationError(c, err)
+			return
+		}
+		setAuthNoStore(c)
+		common.ApiSuccess(c, challenge)
+		return
+	}
 	currentUser, err := model.GetSelfUserById(user.Id)
 	if err != nil {
 		common.ApiError(c, err)

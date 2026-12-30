@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { TwoFAStatus } from '@/features/profile/types'
+import type { TwoFASetupData } from '@/features/auth/types'
 import type { PermissionResourceDef } from '@/lib/admin-permissions'
 import { api } from '@/lib/api'
 import {
@@ -172,14 +173,6 @@ export async function revokeLegacyAccessToken(
     }),
     'Failed to revoke token'
   )
-}
-
-export interface TwoFASetupData {
-  secret: string
-  qr_code_data: string
-  backup_codes: string[]
-  flow_token: string
-  expires_at: number
 }
 
 export function get2FAStatus(): Promise<TwoFAStatus> {

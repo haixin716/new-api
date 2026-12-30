@@ -19,12 +19,12 @@ For commercial licensing, please contact support@quantumnous.com
 import axios from 'axios'
 
 import { api, refreshAuthentication, type RefreshOutcome } from '@/lib/api'
-import { AuthOperationError } from '@/lib/secure-verification'
+import { AuthOperationError, authResult } from '@/lib/secure-verification'
 import {
   getServerErrorMessageKey,
   getServerMessage,
 } from '@/lib/server-error-message'
-import { useAuthStore } from '@/stores/auth-store'
+import { useAuthStore, type AuthBundle } from '@/stores/auth-store'
 
 import {
   clearPasswordEncryptionCache,
@@ -38,6 +38,7 @@ import type {
   LoginResponse,
   Login2FAResponse,
   TwoFAPayload,
+  TwoFASetupData,
   RegisterPayload,
   ApiResponse,
 } from './types'
@@ -92,6 +93,35 @@ export async function login2fa(payload: TwoFAPayload) {
     skipAuthRefresh: true,
   })
   return res.data
+}
+
+export async function setupLoginMFA(
+  flowToken: string,
+  signal: AbortSignal
+): Promise<TwoFASetupData> {
+  return authResult(
+    api.post(
+      '/api/user/login/mfa/setup',
+      { flow_token: flowToken },
+      { skipAuthRefresh: true, signal }
+    ),
+    'Failed to load setup data'
+  )
+}
+
+export async function enableLoginMFA(
+  code: string,
+  flowToken: string,
+  signal: AbortSignal
+): Promise<AuthBundle> {
+  return authResult(
+    api.post(
+      '/api/user/login/mfa/enable',
+      { code, flow_token: flowToken },
+      { skipAuthRefresh: true, signal }
+    ),
+    'Failed to enable 2FA'
+  )
 }
 
 interface LogoutRuntime {

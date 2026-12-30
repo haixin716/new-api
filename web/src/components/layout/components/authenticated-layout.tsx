@@ -28,6 +28,7 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
+import { EmailBindingReminder } from './email-binding-reminder'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
@@ -61,6 +62,7 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
           </div>
         </SidebarProvider>
         <CommandMenu />
+        <EmailBindingReminder />
       </SearchProvider>
     </LayoutProvider>
   )

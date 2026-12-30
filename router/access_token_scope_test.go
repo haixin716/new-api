@@ -46,6 +46,8 @@ var accessTokenExemptRoutes = []string{
 	"POST /api/user/login",
 	"POST /api/user/login/2fa",
 	"POST /api/user/login/verify",
+	"POST /api/user/login/mfa/setup",
+	"POST /api/user/login/mfa/enable",
 	"POST /api/user/login/passkey/begin",
 	"POST /api/user/login/passkey/finish",
 	"POST /api/user/passkey/login/begin",

@@ -225,6 +225,7 @@ func TestSecurityLoginPasskeyDoesNotRequireAdditionalTwoFA(t *testing.T) {
 func TestSecurityLoginPasskeyConcurrentCompletionCreatesOneSession(t *testing.T) {
 	user, _ := setupSecurityEnrollmentTest(t)
 	key := newSecurityLoginPasskey(t, user.Id)
+	require.NoError(t, model.DB.Create(&model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
 	pending, err := service.StartLoginVerification(user, "password", nil)
 	require.NoError(t, err)
 	requests := make([]string, 2)
@@ -266,6 +267,7 @@ func TestSecurityLoginPasskeyConcurrentCompletionCreatesOneSession(t *testing.T)
 func TestSecurityLoginSessionFailureRollsBackChallengeConsumption(t *testing.T) {
 	user, _ := setupSecurityEnrollmentTest(t)
 	key := newSecurityLoginPasskey(t, user.Id)
+	require.NoError(t, model.DB.Create(&model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
 	pending, err := service.StartLoginVerification(user, "password", nil)
 	require.NoError(t, err)
 	require.NoError(t, model.DB.Callback().Create().Before("gorm:create").Register("login_session_failure", func(tx *gorm.DB) {
@@ -318,6 +320,49 @@ func TestSecurityLoginFactorStateDoesNotAddPasswordLoginQueries(t *testing.T) {
 	response := securityEnrollmentRequest("POST", "/api/user/login", `{"username":"enrollment-user","password":"enrollment-password"}`, "", service.AuthIdentity{}, Login)
 	assert.Contains(t, response.Body.String(), `"require_verification":true`)
 	assert.Equal(t, 2, queries, "only the existing credential lookup and the replacement factor-state lookup run before the challenge")
+}
+
+func TestSecurityLoginMFAEnrollmentCompletesBeforeIssuingSession(t *testing.T) {
+	user, _ := setupSecurityEnrollmentTest(t)
+	challenge, err := service.StartLoginVerification(user, "password", nil)
+	require.NoError(t, err)
+	require.NotNil(t, challenge)
+	assert.True(t, challenge.RequireMFAEnrollment)
+	assert.Empty(t, challenge.Methods)
+
+	setupRequest, err := common.Marshal(map[string]string{"flow_token": challenge.FlowToken})
+	require.NoError(t, err)
+	setupResponse := securityEnrollmentRequest("POST", "/api/user/login/mfa/setup", string(setupRequest), "", service.AuthIdentity{}, LoginMFASetup)
+	var setupResult securityEnrollmentResponse
+	require.NoError(t, common.Unmarshal(setupResponse.Body.Bytes(), &setupResult))
+	require.True(t, setupResult.Success, setupResponse.Body.String())
+	var setup service.TwoFASetup
+	require.NoError(t, common.Unmarshal(setupResult.Data, &setup))
+	require.NotEmpty(t, setup.Secret)
+	activeBefore, err := model.CountActiveUserSessions(user.Id, time.Now().Unix())
+	require.NoError(t, err)
+
+	code, err := totp.GenerateCode(setup.Secret, time.Now())
+	require.NoError(t, err)
+	enableRequest, err := common.Marshal(map[string]string{"flow_token": challenge.FlowToken, "code": code})
+	require.NoError(t, err)
+	enableResponse := securityEnrollmentRequest("POST", "/api/user/login/mfa/enable", string(enableRequest), "", service.AuthIdentity{}, LoginMFAEnable)
+	var enableResult securityEnrollmentResponse
+	require.NoError(t, common.Unmarshal(enableResponse.Body.Bytes(), &enableResult))
+	require.True(t, enableResult.Success, enableResponse.Body.String())
+	var bundle service.AuthBundle
+	require.NoError(t, common.Unmarshal(enableResult.Data, &bundle))
+	assert.NotEmpty(t, bundle.AccessToken)
+	assert.Equal(t, "password", bundle.Session.LoginMethod)
+
+	enabled, err := model.IsTwoFAEnabled(user.Id)
+	require.NoError(t, err)
+	assert.True(t, enabled)
+	activeAfter, err := model.CountActiveUserSessions(user.Id, time.Now().Unix())
+	require.NoError(t, err)
+	assert.Equal(t, activeBefore+1, activeAfter)
+	_, _, err = service.FinishLoginMFAEnrollment(challenge.FlowToken, code, "127.0.0.1", "enrollment-test")
+	assert.Error(t, err)
 }
 
 type boundLoginOAuthProvider struct {
@@ -395,7 +440,8 @@ func TestSecurityLoginAllPrimaryTransportsRequireAdditionalVerification(t *testi
 			require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
 			require.True(t, result.Success, response.Body.String())
 			assert.True(t, result.Data.RequireVerification)
-			assert.Equal(t, []service.VerificationMethodOption{{Method: "passkey", Available: true}}, result.Data.Methods)
+			assert.True(t, result.Data.RequireMFAEnrollment)
+			assert.Empty(t, result.Data.Methods)
 			assert.NotEmpty(t, result.Data.FlowToken)
 			assert.Empty(t, response.Header().Values("Set-Cookie"))
 			count, err := model.CountActiveUserSessions(user.Id, time.Now().Unix())
@@ -410,6 +456,7 @@ func TestSecurityLoginPasskeyCannotCompleteAnotherChallenge(t *testing.T) {
 		t.Run(fmt.Sprintf("other-user=%t", otherUser), func(t *testing.T) {
 			user, _ := setupSecurityEnrollmentTest(t)
 			key := newSecurityLoginPasskey(t, user.Id)
+			require.NoError(t, model.DB.Create(&model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
 			first, err := service.StartLoginVerification(user, "password", nil)
 			require.NoError(t, err)
 			passkeyToken, challenge := beginSecurityLoginPasskey(t, first.FlowToken)
@@ -417,6 +464,7 @@ func TestSecurityLoginPasskeyCannotCompleteAnotherChallenge(t *testing.T) {
 				user = &model.User{Username: "other-login", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default", AffCode: "other-login", AuthVersion: 1}
 				require.NoError(t, model.DB.Create(user).Error)
 				newSecurityLoginPasskey(t, user.Id)
+				require.NoError(t, model.DB.Create(&model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
 			}
 			second, err := service.StartLoginVerification(user, "password", nil)
 			require.NoError(t, err)

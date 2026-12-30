@@ -25,6 +25,7 @@ import {
   sanitizeAuthRedirect,
 } from '@/features/auth/lib/auth-redirect'
 import { applyAuthBundle, isAuthBundle } from '@/lib/api'
+import { markEmailBindingReminder } from '@/lib/email-binding-reminder'
 import { AuthOperationError } from '@/lib/secure-verification'
 import { useAuthStore, type AuthBundle } from '@/stores/auth-store'
 
@@ -58,6 +59,7 @@ export function useAuthRedirect() {
         return
       }
       applyAuthBundle(bundle)
+      markEmailBindingReminder(bundle)
       const savedLang = getSavedLanguage(bundle.user)
       if (savedLang && savedLang !== i18n.language) {
         await i18n.changeLanguage(savedLang)
@@ -98,7 +100,10 @@ export function useAuthRedirect() {
         redirectTo:
           sanitizeAuthRedirect(redirectTo, window.location.origin) ?? undefined,
       })
-      await navigate({ to: '/otp', replace: true })
+      await navigate({
+        to: result.require_mfa_enrollment ? '/mfa-enrollment' : '/otp',
+        replace: true,
+      })
       return false
     },
     [handleLoginSuccess, navigate, sessionID]

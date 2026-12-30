@@ -130,9 +130,10 @@ export type RequestVerificationOptions = VerificationOperation & {
 
 export interface LoginChallenge {
   require_verification: true
+  require_mfa_enrollment?: boolean
   flow_token: string
   expires_at: number
-  methods: VerificationRequirements['methods']
+  methods?: VerificationRequirements['methods']
 }
 
 export interface RequestLoginVerificationOptions {

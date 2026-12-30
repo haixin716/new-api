@@ -14,6 +14,41 @@ import (
 	webauthnlib "github.com/go-webauthn/webauthn/webauthn"
 )
 
+func LoginMFASetup(c *gin.Context) {
+	var request struct {
+		FlowToken string `json:"flow_token"`
+	}
+	if common.DecodeJson(c.Request.Body, &request) != nil || request.FlowToken == "" {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	setup, err := service.StartLoginMFAEnrollmentSetup(request.FlowToken)
+	if err != nil {
+		writeSecurityOperationError(c, err)
+		return
+	}
+	setAuthNoStore(c)
+	common.ApiSuccess(c, setup)
+}
+
+func LoginMFAEnable(c *gin.Context) {
+	var request struct {
+		FlowToken string `json:"flow_token"`
+		Code      string `json:"code"`
+	}
+	if common.DecodeJson(c.Request.Body, &request) != nil || request.FlowToken == "" || request.Code == "" {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	bundle, migration, err := service.FinishLoginMFAEnrollment(request.FlowToken, request.Code, c.ClientIP(), c.Request.UserAgent())
+	if err != nil {
+		writeSecurityOperationError(c, err)
+		return
+	}
+	c.Set("mfa_enrollment_completed", true)
+	completeVerifiedLoginResponse(c, bundle, service.VerificationMethodTwoFA, migration)
+}
+
 func VerifyLogin(c *gin.Context) {
 	var request struct {
 		FlowToken string `json:"flow_token"`
@@ -156,6 +191,11 @@ func completeVerifiedLoginResponse(c *gin.Context, bundle *service.AuthBundle, m
 	if err != nil {
 		writeAuthSessionError(c, err)
 		return
+	}
+	c.Set("id", user.Id)
+	c.Set("role", user.Role)
+	if c.GetBool("mfa_enrollment_completed") {
+		recordUserSecurityAudit(c, user.Id, "user.2fa_enable", nil)
 	}
 	c.Set("login_verification_method", method)
 	if migration != nil {

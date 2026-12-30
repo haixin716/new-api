@@ -94,6 +94,11 @@ function renderLoginVerification(
     }),
     createRoute({
       getParentRoute: () => root,
+      path: '/mfa-enrollment',
+      component: () => <div>MFA enrollment page</div>,
+    }),
+    createRoute({
+      getParentRoute: () => root,
       path: '/pricing',
       component: () => <div>Pricing destination</div>,
     }),
@@ -154,6 +159,25 @@ it('routes a primary-authenticated challenge into shared verification without ap
     await screen.findByLabelText('Authenticator code or backup code')
   ).toBeVisible()
   expect(router.state.location.pathname).toBe('/otp')
+  expect(useAuthStore.getState().auth.user).toBeNull()
+  expect(post).not.toHaveBeenCalled()
+})
+
+it('routes a first-login MFA enrollment challenge without applying authentication', async () => {
+  const post = vi.spyOn(api, 'post')
+  const { router } = renderLoginVerification(false, {
+    require_verification: true,
+    require_mfa_enrollment: true,
+    flow_token: 'enrollment-challenge',
+    expires_at: Math.floor(Date.now() / 1000) + 300,
+  })
+  const user = userEvent.setup()
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Primary authentication succeeded',
+    })
+  )
+  await waitFor(() => expect(router.state.location.pathname).toBe('/mfa-enrollment'))
   expect(useAuthStore.getState().auth.user).toBeNull()
   expect(post).not.toHaveBeenCalled()
 })
